@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canister-Stored Folding-Wing Surveillance UAV — 3D CAD & Launch Sim</title>
+  <style>
+    :root {
+      --bg: #0f141a;
+      --panel: rgba(18, 24, 32, 0.86);
+      --border: rgba(148, 173, 199, 0.22);
+      --text: #e6edf3;
+      --muted: #92a4b8;
+      --accent: #38bdf8;
+      --accent2: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; }
+    body { margin: 0; overflow: hidden; background: var(--bg); color: var(--text); }
+    canvas { display: block; }
+
+    .hud-panel {
+      position: fixed;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      z-index: 10;
+    }
+
+    #controls {
+      top: 14px;
+      left: 14px;
+      width: 315px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+    }
+
+    #telemetry {
+      top: 14px;
+      right: 14px;
+      width: 265px;
+    }
+
+    #views {
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 10px 12px;
+      max-width: calc(100vw - 640px);
+    }
+
+    h1 {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 2px 0;
+      letter-spacing: 0.3px;
+      color: #fff;
+    }
+    .sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--accent);
+      margin: 12px 0 6px 0;
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+    }
+
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    button {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.16); border-color: var(--accent); }
+    button.primary { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+    button.export-btn {
+      width: 100%;
+      margin-top: 10px;
+      background: linear-gradient(135deg, rgba(34,197,94,0.25), rgba(56,189,248,0.22));
+      border-color: rgba(34,197,94,0.6);
+      padding: 8px 12px;
+    }
+    button.export-btn:hover { background: linear-gradient(135deg, rgba(34,197,94,0.4), rgba(56,189,248,0.35)); }
+    button.active { background: var(--accent); color: #081018; border-color: var(--accent); }
+
+    .slider-group { margin: 7px 0; }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .slider-label span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .stat-box {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 7px;
+      padding: 6px 8px;
+    }
+    .stat-k { font-size: 9.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; }
+    .stat-v { font-size: 12.5px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stage-pill {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bfe9ff;
+      width: 100%;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 980px) {
+      #views { max-width: calc(100vw - 28px); }
+      #telemetry { display: none; }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="controls" class="hud-panel">
+    <h1>Canister-Stored Folding-Wing UAV</h1>
+    <div class="sub">Single 3D CAD Model • Launch & Wing-Fold Sim</div>
+
+    <div class="btn-row">
+      <button id="btnPlay" class="primary">▶ Launch Sequence</button>
+      <button id="btnPause">⏸ Pause</button>
+      <button id="btnReset">↺ Reset</button>
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label"><span>Sequence Timeline</span><span id="valTimeline">0%</span></div>
+      <input id="sldTimeline" type="range" min="0" max="1" step="0.001" value="0" />
+    </div>
+
+    <div class="section-title">Mechanical & Canister Controls</div>
+    <div class="btn-row">
+      <button id="modeCutaway" class="active">Cutaway</button>
+      <button id="modeFull">Full Shell</button>
+      <button id="modeXray">X-Ray</button>
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label"><span>Manual Wing Fold Override</span><span id="valFold">Auto</span></div>
+      <input id="sldFold" type="range" min="-0.02" max="1" step="0.01" value="-0.02" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Canister Elevation Angle</span><span id="valPitch">22°</span></div>
+      <input id="sldPitch" type="range" min="0" max="45" step="1" value="22" />
+    </div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Exploded CAD View</span><span id="valExplode">0%</span></div>
+      <input id="sldExplode" type="range" min="0" max="1" step="0.01" value="0" />
+    </div>
+
+    <div class="section-title">Front Camera Gimbal & VFX</div>
+    <div class="slider-group">
+      <div class="slider-label"><span>Gimbal Pan / Tilt</span><span id="valGimbal">Auto Scan</span></div>
+      <input id="sldPan" type="range" min="-60" max="60" step="1" value="0" />
+      <input id="sldTilt" type="range" min="-45" max="20" step="1" value="-8" />
+    </div>
+    <div class="btn-row">
+      <button id="btnVfx" class="active">VFX Plume & Trails: ON</button>
+      <button id="btnFov">Sensor FOV Cone: OFF</button>
+    </div>
+    <div class="btn-row">
+      <button id="btnFollow">Follow UAV Camera: OFF</button>
+    </div>
+  </div>
+
+  <div id="telemetry" class="hud-panel">
+    <h1>Deployment Telemetry</h1>
+    <div id="stageBadge" class="stage-pill">1. Stored Inside Canister</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-k">Cover Angle</div><div id="stCover" class="stat-v">0°</div></div>
+      <div class="stat-box"><div class="stat-k">UAV Travel</div><div id="stTravel" class="stat-v">0.00 m</div></div>
+      <div class="stat-box"><div class="stat-k">Wing Sweep</div><div id="stWing" class="stat-v">90.0° Folded</div></div>
+      <div class="stat-box"><div class="stat-k">Tail Fins</div><div id="stTail" class="stat-v">Folded</div></div>
+      <div class="stat-box"><div class="stat-k">Propeller</div><div id="stProp" class="stat-v">0 RPM</div></div>
+      <div class="stat-box"><div class="stat-k">Clearance</div><div id="stClear" class="stat-v">Nominal</div></div>
+    </div>
+    <button id="btnExport" class="export-btn">⬇ Export Single .GLB Model (Animated)</button>
+  </div>
+
+  <div id="views" class="hud-panel">
+    <button data-view="threeQuarter" class="active">3/4 Exterior</button>
+    <button data-view="cutawayClose">Canister Cutaway</button>
+    <button data-view="frontNose">Front Nose & Camera</button>
+    <button data-view="side">Side View</button>
+    <button data-view="top">Top (Wings)</button>
+    <button data-view="rear">Rear View</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, STUDIO ENVIRONMENT & CAMERA
+    // =========================================================================
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbe2ea);
+    scene.fog = new THREE.Fog(0xdbe2ea, 14, 42);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.02, 120);
+    camera.position.set(2.35, 1.35, 2.55);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 0.55, 0.1);
+
+    // Studio CAD Lighting
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.65);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+    keyLight.position.set(4.5, 7.5, 4.0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 25;
+    const d = 4.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.85);
+    rimLight.position.set(-4.0, 2.5, -4.5);
+    scene.add(rimLight);
+
+    // Ground & Subtle Engineering Grid
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.ShadowMaterial({ opacity: 0.16 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(30, 60, 0x94a3b8, 0xcbd5e1);
+    grid.position.y = 0.001;
+    grid.material.opacity = 0.45;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    // =========================================================================
+    // 2. AEROSPACE MATERIALS
+    // =========================================================================
+    const matUavComposite = new THREE.MeshStandardMaterial({
+      color: 0xcbd2d9,
+      roughness: 0.36,
+      metalness: 0.15
+    });
+    const matWingPanel = new THREE.MeshStandardMaterial({
+      color: 0xd5dce2,
+      roughness: 0.32,
+      metalness: 0.18
+    });
+    const matDarkTrim = new THREE.MeshStandardMaterial({
+      color: 0x262d36,
+      roughness: 0.48,
+      metalness: 0.55
+    });
+    const matTitanium = new THREE.MeshStandardMaterial({
+      color: 0x646e7a,
+      roughness: 0.28,
+      metalness: 0.85
+    });
+    const matCanisterOuter = new THREE.MeshStandardMaterial({
+      color: 0x8a929b,
+      roughness: 0.42,
+      metalness: 0.35
+    });
+    const matCanisterInner = new THREE.MeshStandardMaterial({
+      color: 0x4b535e,
+      roughness: 0.5,
+      metalness: 0.65
+    });
+    const matCanisterGhost = new THREE.MeshPhysicalMaterial({
+      color: 0x94a3b8,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const matLensGlass = new THREE.MeshPhysicalMaterial({
+      color: 0x0b253a,
+      roughness: 0.05,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      reflectivity: 1.0
+    });
+    const matIrGlass = new THREE.MeshPhysicalMaterial({
+      color: 0x161b22,
+      roughness: 0.08,
+      metalness: 0.2,
+      clearcoat: 1.0
+    });
+
+    // =========================================================================
+    // 3. SINGLE EXPORTABLE 3D MODEL HIERARCHY
+    // =========================================================================
+    const ExportableModelRoot = new THREE.Group();
+    ExportableModelRoot.name = 'Canister_FoldingWing_UAV_Model';
+    ExportableModelRoot.position.set(0, 0.52, 0);
+    scene.add(ExportableModelRoot);
+
+    const LauncherRig = new THREE.Group();
+    LauncherRig.name = 'LauncherRig';
+    ExportableModelRoot.add(LauncherRig);
+
+    // -------------------------------------------------------------------------
+    // 3A. CYLINDRICAL STORAGE CANISTER (Reference 3 & Page 2 Cutaway)
+    // -------------------------------------------------------------------------
+    const CanisterAssembly = new THREE.Group();
+    CanisterAssembly.name = 'CanisterAssembly';
+    LauncherRig.add(CanisterAssembly);
+
+    const L_CANISTER = 1.92;
+    const R_OUTER = 0.220;
+    const R_INNER = 0.195;
+
+    function createHollowShell(rOut, rIn, length, arcStart, arcAngle) {
+      const shape = new THREE.Shape();
+      const full = Math.abs(arcAngle - Math.PI * 2) < 0.001;
+      if (full) {
+        shape.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+      } else {
+        const end = arcStart + arcAngle;
+        shape.absarc(0, 0, rOut, arcStart, end, false);
+        shape.lineTo(Math.cos(end) * rIn, Math.sin(end) * rIn);
+        shape.absarc(0, 0, rIn, end, arcStart, true);
+        shape.closePath();
+      }
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: length,
+        bevelEnabled: false,
+        curveSegments: 64
+      });
+      geo.translate(0, 0, -length / 2);
+      return geo;
+    }
+
+    // Cutaway shell leaves upper-front-right quadrant open (from -15 deg to +115 deg open)
+    const canisterCutawayMesh = new THREE.Mesh(
+      createHollowShell(R_OUTER, R_INNER, L_CANISTER, 1.95, Math.PI * 2 - 2.15),
+      matCanisterOuter
+    );
+    canisterCutawayMesh.name = 'CanisterShell_Cutaway';
+    canisterCutawayMesh.castShadow = true;
+    canisterCutawayMesh.receiveShadow = true;
+    CanisterAssembly.add(canisterCutawayMesh);
+
+    const canisterFullMesh = new THREE.Mesh(
+      createHollowShell(R_OUTER, R_INNER, L_CANISTER, 0, Math.PI * 2),
+      matCanisterOuter
+    );
+    canisterFullMesh.name = 'CanisterShell_Full';
+    canisterFullMesh.castShadow = true;
+    canisterFullMesh.receiveShadow = true;
+    canisterFullMesh.visible = false;
+    CanisterAssembly.add(canisterFullMesh);
+
+    // External Reinforcement Collar Rings (Cutaway-safe or full depending on mode)
+    const CanisterOuterCollars = new THREE.Group();
+    CanisterOuterCollars.name = 'CanisterOuterCollars';
+    [-0.86, -0.25, 0.35, 0.89].forEach((zPos, idx) => {
+      const collar = new THREE.Mesh(
+        createHollowShell(R_OUTER + 0.012, R_OUTER - 0.001, 0.055, 1.95, Math.PI * 2 - 2.15),
+        matTitanium
+      );
+      collar.position.z = zPos;
+      collar.castShadow = true;
+      collar.name = `CanisterCollar_${idx}`;
+      CanisterOuterCollars.add(collar);
+    });
+    CanisterAssembly.add(CanisterOuterCollars);
+
+    // Internal Support Rings & Longitudinal Guide Rails (Clear of UAV envelope!)
+    const InternalSupportFrame = new THREE.Group();
+    InternalSupportFrame.name = 'InternalSupportFrame';
+    CanisterAssembly.add(InternalSupportFrame);
+
+    [-0.70, -0.10, 0.50].forEach((zPos, idx) => {
+      // Internal frame ring with inner radius 0.172 (UAV folded max radius <= 0.145)
+      const ring = new THREE.Mesh(
+        createHollowShell(R_INNER, 0.174, 0.032, 1.95, Math.PI * 2 - 2.15),
+        matCanisterInner
+      );
+      ring.position.z = zPos;
+      ring.name = `InternalRing_${idx}`;
+      InternalSupportFrame.add(ring);
+    });
+
+    // 3 Longitudinal Guide Rails arranged around lower & side arcs (clearing camera & wings)
+    const railAngles = [-Math.PI * 0.5, -Math.PI * 0.85, Math.PI * 0.82];
+    railAngles.forEach((ang, idx) => {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.018, 0.022, L_CANISTER - 0.16),
+        matTitanium
+      );
+      const rMid = R_INNER - 0.012;
+      rail.position.set(Math.cos(ang) * rMid, Math.sin(ang) * rMid, 0);
+      rail.rotation.z = ang + Math.PI / 2;
+      rail.name = `GuideRail_${idx}`;
+      InternalSupportFrame.add(rail);
+    });
+
+    // Rear End-Cap Assembly
+    const CanisterRearCap = new THREE.Group();
+    CanisterRearCap.name = 'CanisterRearCap';
+    CanisterRearCap.position.z = -L_CANISTER / 2;
+    const rearPlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(R_OUTER + 0.012, R_OUTER + 0.012, 0.05, 48),
+      matDarkTrim
+    );
+    rearPlate.rotation.x = Math.PI / 2;
+    rearPlate.castShadow = true;
+    CanisterRearCap.add(rearPlate);
+
+    const pneumaticManifold = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.095, 0.08, 32),
+      matTitanium
+    );
+    pneumaticManifold.rotation.x = Math.PI / 2;
+    pneumaticManifold.position.z = -0.045;
+    CanisterRearCap.add(pneumaticManifold);
+    CanisterAssembly.add(CanisterRearCap);
+
+    // Hinged Front Cover
+    const CanisterCoverPivot = new THREE.Group();
+    CanisterCoverPivot.name = 'CanisterCoverPivot';
+    CanisterCoverPivot.position.set(0, R_OUTER + 0.005, L_CANISTER / 2);
+    CanisterAssembly.add(CanisterCoverPivot);
+
+    const coverLid = new THREE.Mesh(
+      new THREE.CylinderGeometry(R_OUTER + 0.006, R_OUTER + 0.006, 0.032, 48),
+      matCanisterOuter
+    );
+    coverLid.rotation.x = Math.PI / 2;
+    coverLid.position.set(0, -(R_OUTER + 0.005), 0.016);
+    coverLid.castShadow = true;
+    CanisterCoverPivot.add(coverLid);
+
+    const coverSealRing = new THREE.Mesh(
+      new THREE.TorusGeometry(R_INNER + 0.005, 0.009, 12, 48),
+      matDarkTrim
+    );
+    coverSealRing.position.set(0, -(R_OUTER + 0.005), 0.002);
+    CanisterCoverPivot.add(coverSealRing);
+
+    const coverHingeKnuckle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.016, 0.09, 16),
+      matTitanium
+    );
+    coverHingeKnuckle.rotation.z = Math.PI / 2;
+    CanisterCoverPivot.add(coverHingeKnuckle);
+
+    // -------------------------------------------------------------------------
+    // 3B. SURVEILLANCE UAV (Reference 1 & Reference 2)
+    // -------------------------------------------------------------------------
+    const UAV_Root = new THREE.Group();
+    UAV_Root.name = 'UAV_Root';
+    LauncherRig.add(UAV_Root);
+
+    // 1) Sculpted Aerodynamic Fuselage (LatheGeometry along Z)
+    const fuseProfile = [];
+    const fuseLen = 1.48; // z from -0.74 to +0.74
+    const segs = 40;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs; // 0 = rear (-0.74), 1 = nose (+0.74)
+      const z = -0.74 + u * fuseLen;
+      let r = 0.072;
+      if (z > 0.40) {
+        // Smooth aerodynamic ogive nose
+        const t = (z - 0.40) / (0.74 - 0.40);
+        r = 0.072 * Math.sqrt(Math.max(0.0005, 1 - t * t));
+      } else if (z < -0.32) {
+        // Smooth tapered tailcone
+        const t = (-0.32 - z) / (0.74 - 0.32);
+        r = 0.072 - 0.038 * Math.pow(t, 1.35);
+      }
+      fuseProfile.push(new THREE.Vector2(Math.max(0.002, r), z));
+    }
+    const fuselageGeo = new THREE.LatheGeometry(fuseProfile, 48);
+    const FuselageGroup = new THREE.Group();
+    FuselageGroup.name = 'FuselageGroup';
+    UAV_Root.add(FuselageGroup);
+
+    const fuselageMesh = new THREE.Mesh(fuselageGeo, matUavComposite);
+    fuselageMesh.rotation.x = Math.PI / 2;
+    fuselageMesh.castShadow = true;
+    fuselageMesh.receiveShadow = true;
+    fuselageMesh.name = 'FuselageBody';
+    FuselageGroup.add(fuselageMesh);
+
+    // Panel Seam Rings & Dorsal Telemetry Antenna & Nose Pitot Probe
+    [0.39, -0.32].forEach((zRing, i) => {
+      const seam = new THREE.Mesh(
+        new THREE.TorusGeometry(0.0725, 0.0015, 8, 48),
+        matDarkTrim
+      );
+      seam.position.z = zRing;
+      seam.name = `FuselageSeam_${i}`;
+      FuselageGroup.add(seam);
+    });
+
+    const dorsalAntenna = new THREE.Mesh(
+      new THREE.BoxGeometry(0.007, 0.036, 0.065),
+      matUavComposite
+    );
+    dorsalAntenna.position.set(0, 0.085, 0.02);
+    dorsalAntenna.rotation.x = -0.25;
+    dorsalAntenna.name = 'DorsalAntenna';
+    FuselageGroup.add(dorsalAntenna);
+
+    const pitotTube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0022, 0.0032, 0.065, 12),
+      matTitanium
+    );
+    pitotTube.rotation.x = Math.PI / 2;
+    pitotTube.position.set(0, 0, 0.77);
+    pitotTube.name = 'NosePitot';
+    FuselageGroup.add(pitotTube);
+
+    // 2) Front Underside Gimbal Camera Turret (Reference 2)
+    const CameraTurretAssembly = new THREE.Group();
+    CameraTurretAssembly.name = 'CameraTurretAssembly';
+    CameraTurretAssembly.position.set(0, -0.052, 0.49);
+    UAV_Root.add(CameraTurretAssembly);
+
+    // Aerodynamic recessed collar fairing bridging nose to turret
+    const fairingMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.054, 0.045, 32),
+      matUavComposite
+    );
+    fairingMesh.position.set(0, 0.012, 0);
+    fairingMesh.name = 'CameraFairing';
+    CameraTurretAssembly.add(fairingMesh);
+
+    const GimbalYaw = new THREE.Group();
+    GimbalYaw.name = 'GimbalYaw';
+    CameraTurretAssembly.add(GimbalYaw);
+
+    const GimbalPitch = new THREE.Group();
+    GimbalPitch.name = 'GimbalPitch';
+    GimbalYaw.add(GimbalPitch);
+
+    const turretSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.043, 32, 24),
+      matWingPanel
+    );
+    turretSphere.castShadow = true;
+    turretSphere.name = 'TurretHousing';
+    GimbalPitch.add(turretSphere);
+
+    // Dark recessed optic face plate
+    const opticBezel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.029, 0.032, 0.012, 28),
+      matDarkTrim
+    );
+    opticBezel.rotation.x = Math.PI / 2;
+    opticBezel.position.set(0, -0.003, 0.036);
+    GimbalPitch.add(opticBezel);
+
+    // Primary circular optical lens
+    const mainLensBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0155, 0.0165, 0.012, 28),
+      matTitanium
+    );
+    mainLensBarrel.rotation.x = Math.PI / 2;
+    mainLensBarrel.position.set(-0.008, -0.006, 0.041);
+    GimbalPitch.add(mainLensBarrel);
+
+    const mainLensGlass = new THREE.Mesh(
+      new THREE.SphereGeometry(0.014, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.45),
+      matLensGlass
+    );
+    mainLensGlass.rotation.x = Math.PI / 2;
+    mainLensGlass.position.set(-0.008, -0.006, 0.041);
+    GimbalPitch.add(mainLensGlass);
+
+    // Secondary smaller sensor window (IR / Laser Rangefinder style)
+    const secSensorWindow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0085, 0.0085, 0.008, 24),
+      matIrGlass
+    );
+    secSensorWindow.rotation.x = Math.PI / 2;
+    secSensorWindow.position.set(0.014, 0.009, 0.041);
+    GimbalPitch.add(secSensorWindow);
+
+    // Optional Sensor FOV Visualization Cone (not exported)
+    const fovCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.55, 2.2, 32, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.13,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    fovCone.rotation.x = -Math.PI / 2;
+    fovCone.position.z = 1.14;
+    fovCone.visible = false;
+    GimbalPitch.add(fovCone);
+
+    // 3) Lofted Airfoil Main Folding Wings + Realistic Root Hinges (Reference 1 & Page 2)
+    function createLoftedWingGeometry(sideSign) {
+      // sideSign: +1 = Right (+X), -1 = Left (-X)
+      const span = 0.77;
+      const rootChord = 0.135;
+      const tipChord = 0.078;
+      const spanSteps = 12;
+      const airfoilPts = 24;
+
+      // Normalized NACA-like cambered airfoil coordinates (x in [0..1] trailing->leading, y thickness)
+      const profile = [];
+      for (let i = 0; i < airfoilPts; i++) {
+        const theta = (i / airfoilPts) * Math.PI * 2;
+        const c = 0.5 * (1 - Math.cos(theta)); // 0 at leading, 1 at trailing
+        const yt = 0.13 * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * Math.pow(c, 3) - 0.1015 * Math.pow(c, 4));
+        const camber = 0.018 * Math.sin(Math.PI * c);
+        const y = theta < Math.PI ? (yt + camber) : (-yt + camber * 0.4);
+        // Map leading edge (+Z) to trailing edge (-Z)
+        const zNorm = 0.42 - c;
+        profile.push({ zNorm, yNorm: y });
+      }
+
+      const positions = [];
+      const indices = [];
+
+      for (let s = 0; s <= spanSteps; s++) {
+        const t = s / spanSteps;
+        const x = sideSign * (0.01 + t * span);
+        const chord = rootChord + (tipChord - rootChord) * t;
+        const sweepZ = -0.055 * t; // slight aerodynamic sweep
+        const dihedralY = 0.012 * t;
+
+        for (let p = 0; p < airfoilPts; p++) {
+          const pz = profile[p].zNorm * chord + sweepZ;
+          const py = profile[p].yNorm * chord + dihedralY;
+          positions.push(x, py, pz);
+        }
+      }
+
+      for (let s = 0; s < spanSteps; s++) {
+        for (let p = 0; p < airfoilPts; p++) {
+          const pNext = (p + 1) % airfoilPts;
+          const a = s * airfoilPts + p;
+          const b = s * airfoilPts + pNext;
+          const c = (s + 1) * airfoilPts + pNext;
+          const d = (s + 1) * airfoilPts + p;
+          if (sideSign > 0) {
+            indices.push(a, b, c, a, c, d);
+          } else {
+            indices.push(a, c, b, a, d, c);
+          }
+        }
+      }
+
+      // Tip cap
+      const tipCenterIdx = positions.length / 3;
+      const tipX = sideSign * (0.01 + span);
+      positions.push(tipX, 0.012, -0.055);
+      const lastRing = spanSteps * airfoilPts;
+      for (let p = 0; p < airfoilPts; p++) {
+        const pNext = (p + 1) % airfoilPts;
+        if (sideSign > 0) indices.push(lastRing + p, lastRing + pNext, tipCenterIdx);
+        else indices.push(lastRing + pNext, lastRing + p, tipCenterIdx);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildWingAssembly(sideSign, namePrefix) {
+      const hingeMount = new THREE.Mesh(
+        new THREE.BoxGeometry(0.028, 0.022, 0.052),
+        matTitanium
+      );
+      hingeMount.position.set(sideSign * 0.064, 0.036, 0.16);
+      hingeMount.name = `${namePrefix}_RootMount`;
+      UAV_Root.add(hingeMount);
+
+      const sweepPivot = new THREE.Group();
+      sweepPivot.name = `${namePrefix}_Sweep`;
+      sweepPivot.position.set(sideSign * 0.072, 0.036, 0.16);
+      UAV_Root.add(sweepPivot);
+
+      const hingePin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.008, 0.008, 0.026, 16),
+        matDarkTrim
+      );
+      sweepPivot.add(hingePin);
+
+      const rollPivot = new THREE.Group();
+      rollPivot.name = `${namePrefix}_Roll`;
+      sweepPivot.add(rollPivot);
+
+      const wingMesh = new THREE.Mesh(createLoftedWingGeometry(sideSign), matWingPanel);
+      wingMesh.castShadow = true;
+      wingMesh.receiveShadow = true;
+      wingMesh.name = `${namePrefix}_Mesh`;
+      rollPivot.add(wingMesh);
+
+      return { sweepPivot, rollPivot, wingMesh, hingeMount };
+    }
+
+    const rightWing = buildWingAssembly(1, 'RightWing');
+    const leftWing = buildWingAssembly(-1, 'LeftWing');
+
+    // 4) Compact Folding X-Tail Surfaces (Fits neatly inside Canister when folded)
+    const TailAssembly = new THREE.Group();
+    TailAssembly.name = 'TailAssembly';
+    TailAssembly.position.set(0, 0, -0.62);
+    UAV_Root.add(TailAssembly);
+
+    const tailFins = [];
+    const tailAngles = [Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.25, -Math.PI * 0.75];
+    const finShape = new THREE.Shape();
+    finShape.moveTo(0, 0);
+    finShape.lineTo(0.095, 0);
+    finShape.lineTo(0.055, 0.145);
+    finShape.lineTo(-0.01, 0.145);
+    finShape.closePath();
+    const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 });
+    finGeo.rotateY(Math.PI / 2); // chord along Z, span along +Y
+    finGeo.translate(-0.004, 0, -0.045);
+
+    tailAngles.forEach((ang, idx) => {
+      const mount = new THREE.Group();
+      mount.rotation.z = ang - Math.PI / 2;
+      mount.name = `TailMount_${idx}`;
+      TailAssembly.add(mount);
+
+      const hinge = new THREE.Group();
+      hinge.position.set(0, 0.044, 0);
+      hinge.name = `TailFinPivot_${idx}`;
+      mount.add(hinge);
+
+      const fin = new THREE.Mesh(finGeo, matWingPanel);
+      fin.castShadow = true;
+      fin.name = `TailFin_${idx}`;
+      hinge.add(fin);
+
+      tailFins.push({ mount, hinge, fin });
+    });
+
+    // 5) Folding Rear Pusher Propeller (Reference 1)
+    const PropAssembly = new THREE.Group();
+    PropAssembly.name = 'PropAssembly';
+    PropAssembly.position.set(0, 0, -0.745);
+    UAV_Root.add(PropAssembly);
+
+    const propSpinner = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.032, 0.038, 24),
+      matDarkTrim
+    );
+    propSpinner.rotation.x = Math.PI / 2;
+    PropAssembly.add(propSpinner);
+
+    const propBlades = [];
+    [0, Math.PI].forEach((ang, idx) => {
+      const bladeMount = new THREE.Group();
+      bladeMount.rotation.z = ang;
+      PropAssembly.add(bladeMount);
+
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(0, 0.022, -0.01);
+      bladePivot.name = `PropBladePivot_${idx}`;
+      bladeMount.add(bladePivot);
+
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.016, 0.13, 0.004),
+        matDarkTrim
+      );
+      blade.position.y = 0.065;
+      blade.rotation.y = 0.25;
+      bladePivot.add(blade);
+      propBlades.push(bladePivot);
+    });
+
+    // Subtle Prop Blur Disc (VFX only)
+    const propBlurDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.155, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x334155,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    propBlurDisc.position.z = -0.015;
+    PropAssembly.add(propBlurDisc);
+
+    // =========================================================================
+    // 4. REAL-TIME VFX: COLD-GAS LAUNCH PLUME, PRESSURE RING & WINGTIP TRAILS
+    // =========================================================================
+    const VfxGroup = new THREE.Group();
+    scene.add(VfxGroup);
+
+    // Soft radial sprite texture generated procedurally
+    function createSoftParticleTex() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.4, 'rgba(226,232,240,0.45)');
+      g.addColorStop(1, 'rgba(226,232,240,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const MAX_PARTICLES = 200;
+    const pPos = new Float32Array(MAX_PARTICLES * 3);
+    const pVel = [];
+    const pLife = new Float32Array(MAX_PARTICLES);
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      pLife[i] = 0;
+      pVel.push(new THREE.Vector3());
+    }
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const particleMat = new THREE.PointsMaterial({
+      size: 0.24,
+      map: createSoftParticleTex(),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      color: 0xf1f5f9
+    });
+    const plumeParticles = new THREE.Points(particleGeo, particleMat);
+    plumeParticles.frustumCulled = false;
+    VfxGroup.add(plumeParticles);
+
+    let particleCursor = 0;
+    const _worldPos = new THREE.Vector3();
+    const _worldDir = new THREE.Vector3();
+
+    function spawnPlumeBurst(originWorld, dirWorld, count = 4) {
+      for (let k = 0; k < count; k++) {
+        const idx = particleCursor;
+        particleCursor = (particleCursor + 1) % MAX_PARTICLES;
+        pPos[idx * 3] = originWorld.x + (Math.random() - 0.5) * 0.14;
+        pPos[idx * 3 + 1] = originWorld.y + (Math.random() - 0.5) * 0.14;
+        pPos[idx * 3 + 2] = originWorld.z + (Math.random() - 0.5) * 0.14;
+        pVel[idx].copy(dirWorld).multiplyScalar(1.4 + Math.random() * 1.8);
+        pVel[idx].x += (Math.random() - 0.5) * 0.9;
+        pVel[idx].y += (Math.random() - 0.5) * 0.9 + 0.15;
+        pVel[idx].z += (Math.random() - 0.5) * 0.9;
+        pLife[idx] = 1.0;
+      }
+    }
+
+    // Expanding pneumatic pressure ring at canister exit
+    const pressureRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.21, 0.012, 12, 48),
+      new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.0, depthWrite: false })
+    );
+    LauncherRig.add(pressureRing);
+
+    // Wingtip Aerodynamic Airflow Ribbons
+    const TRAIL_LEN = 36;
+    function createRibbon() {
+      const arr = new Float32Array(TRAIL_LEN * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38 })
+      );
+      line.frustumCulled = false;
+      VfxGroup.add(line);
+      return { line, arr, geo };
+    }
+    const rightTrail = createRibbon();
+    const leftTrail = createRibbon();
+    const tipWorldR = new THREE.Vector3();
+    const tipWorldL = new THREE.Vector3();
+
+    function resetTrails() {
+      rightTrail.arr.fill(0);
+      leftTrail.arr.fill(0);
+      rightTrail.geo.attributes.position.needsUpdate = true;
+      leftTrail.geo.attributes.position.needsUpdate = true;
+      rightTrail.line.visible = false;
+      leftTrail.line.visible = false;
+    }
+
+    function updateTrail(trail, tipPos) {
+      trail.line.visible = true;
+      const a = trail.arr;
+      if (a[0] === 0 && a[1] === 0 && a[2] === 0) {
+        for (let i = 0; i < TRAIL_LEN; i++) {
+          a[i * 3] = tipPos.x; a[i * 3 + 1] = tipPos.y; a[i * 3 + 2] = tipPos.z;
+        }
+      } else {
+        for (let i = TRAIL_LEN - 1; i > 0; i--) {
+          a[i * 3] = a[(i - 1) * 3];
+          a[i * 3 + 1] = a[(i - 1) * 3 + 1];
+          a[i * 3 + 2] = a[(i - 1) * 3 + 2];
+        }
+        a[0] = tipPos.x; a[1] = tipPos.y; a[2] = tipPos.z;
+      }
+      trail.geo.attributes.position.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 5. DEPLOYMENT KINEMATICS & STATE MACHINE
+    // =========================================================================
+    const state = {
+      t: 0,               // 0..1 normalized timeline
+      playing: false,
+      speed: 0.145,       // ~6.9s full deployment
+      canisterMode: 'cutaway',
+      manualFold: -0.02,  // < 0 means Auto
+      launchPitchDeg: 22,
+      explode: 0,
+      gimbalPanDeg: 0,
+      gimbalTiltDeg: -8,
+      vfxEnabled: true,
+      fovEnabled: false,
+      followUav: false,
+      propAngle: 0
+    };
+
+    const smoothstep = (e0, e1, x) => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    function computeKinematics(t, manualFoldOverride = -1) {
+      // Stage 1-2: Front cover opens (0.00 -> 0.15)
+      const coverOpen = smoothstep(0.01, 0.14, t);
+
+      // Stage 3: Pneumatic Emergence (0.14 -> 0.44) + Stage 5 Cruise (0.44 -> 1.0)
+      const emerge = smoothstep(0.14, 0.44, t);
+      const cruise = smoothstep(0.44, 1.0, t);
+      const uavZ = emerge * 2.55 + cruise * 6.8;
+      // Gentle aerodynamic lift curve after exiting canister
+      const uavY = smoothstep(0.32, 0.85, t) * 0.65;
+      // Level out pitch slightly during cruise
+      const uavPitchOffset = smoothstep(0.45, 0.90, t) * THREE.MathUtils.degToRad(state.launchPitchDeg * 0.65);
+
+      // Stage 4: Wing, Tail, Prop Unfolding (0.40 -> 0.72)
+      const autoFold = 1.0 - smoothstep(0.40, 0.70, t);
+      const wingFold = manualFoldOverride >= 0 ? manualFoldOverride : autoFold;
+
+      // Smooth two-phase wing deployment: sweep outward first, then unroll level
+      const wingSweepFrac = smoothstep(0.0, 0.82, wingFold);
+      const wingRollFrac = smoothstep(0.28, 1.0, wingFold);
+
+      const tailFold = manualFoldOverride >= 0 ? manualFoldOverride : (1.0 - smoothstep(0.38, 0.64, t));
+      const propFold = manualFoldOverride >= 0 ? manualFoldOverride : (1.0 - smoothstep(0.42, 0.68, t));
+
+      const propRpm = t > 0.46 ? Math.round(smoothstep(0.46, 0.72, t) * 6800) : 0;
+
+      return { coverOpen, uavZ, uavY, uavPitchOffset, wingFold, wingSweepFrac, wingRollFrac, tailFold, propFold, propRpm };
+    }
+
+    function applyState(dt = 0.016) {
+      const k = computeKinematics(state.t, state.manualFold);
+      const exp = state.explode;
+
+      // Launcher Pitch
+      LauncherRig.rotation.x = -THREE.MathUtils.degToRad(state.launchPitchDeg);
+
+      // Exploded View Offsets
+      canisterCutawayMesh.position.set(-exp * 0.25, exp * 0.15, 0);
+      canisterFullMesh.position.set(-exp * 0.25, exp * 0.15, 0);
+      CanisterOuterCollars.position.set(-exp * 0.25, exp * 0.15, 0);
+      CanisterRearCap.position.z = -L_CANISTER / 2 - exp * 0.35;
+      CanisterCoverPivot.position.z = L_CANISTER / 2 + exp * 0.35;
+      InternalSupportFrame.position.y = -exp * 0.18;
+
+      // Cover Hinge
+      CanisterCoverPivot.rotation.x = -k.coverOpen * 2.05;
+
+      // UAV Position & Attitude
+      UAV_Root.position.set(0, k.uavY, k.uavZ);
+      UAV_Root.rotation.x = k.uavPitchOffset;
+
+      // Wing Folding Mechanism (Exact flush fold against fuselage)
+      rightWing.sweepPivot.rotation.y = k.wingSweepFrac * (Math.PI / 2);
+      rightWing.rollPivot.rotation.x = k.wingRollFrac * (Math.PI / 2);
+      rightWing.sweepPivot.position.x = 0.072 + exp * 0.22;
+
+      leftWing.sweepPivot.rotation.y = -k.wingSweepFrac * (Math.PI / 2);
+      leftWing.rollPivot.rotation.x = k.wingRollFrac * (Math.PI / 2);
+      leftWing.sweepPivot.position.x = -0.072 - exp * 0.22;
+
+      // Tail Fin Folding (Backward along tapered tailcone)
+      tailFins.forEach(tf => {
+        tf.hinge.rotation.x = -k.tailFold * (Math.PI * 0.48);
+      });
+      TailAssembly.position.z = -0.62 - exp * 0.28;
+
+      // Propeller Blades Fold & Spin
+      propBlades.forEach(bp => {
+        bp.rotation.x = -k.propFold * (Math.PI * 0.48);
+      });
+      if (k.propRpm > 0) {
+        state.propAngle += dt * (k.propRpm / 60) * 0.25;
+        PropAssembly.rotation.z = state.propAngle;
+        propBlurDisc.material.opacity = Math.min(0.24, (k.propRpm / 6800) * 0.24);
+      } else {
+        propBlurDisc.material.opacity = 0;
+      }
+      PropAssembly.position.z = -0.745 - exp * 0.45;
+      CameraTurretAssembly.position.y = -0.052 - exp * 0.16;
+
+      // Front Camera Gimbal (Auto-scan during flight or manual sliders)
+      const autoScan = state.t > 0.55 && state.gimbalPanDeg === 0
+        ? Math.sin(performance.now() * 0.0018) * 24 : state.gimbalPanDeg;
+      GimbalYaw.rotation.y = THREE.MathUtils.degToRad(autoScan);
+      GimbalPitch.rotation.x = THREE.MathUtils.degToRad(-state.gimbalTiltDeg);
+      fovCone.visible = state.fovEnabled;
+
+      // Real-time VFX
+      if (state.vfxEnabled) {
+        // Pneumatic burst while emerging (0.14 < t < 0.40)
+        if (state.playing && state.t > 0.14 && state.t < 0.40) {
+          LauncherRig.localToWorld(_worldPos.set(0, 0, L_CANISTER / 2 + 0.05));
+          _worldDir.set(0, 0, 1).applyQuaternion(LauncherRig.getWorldQuaternion(new THREE.Quaternion()));
+          spawnPlumeBurst(_worldPos, _worldDir, 5);
+        }
+        // Expanding pressure ring
+        if (state.t > 0.15 && state.t < 0.34) {
+          const rProg = (state.t - 0.15) / 0.19;
+          pressureRing.visible = true;
+          pressureRing.position.set(0, 0, L_CANISTER / 2 + 0.06 + rProg * 0.55);
+          const sc = 1 + rProg * 1.4;
+          pressureRing.scale.set(sc, sc, 1);
+          pressureRing.material.opacity = (1 - rProg) * 0.48;
+        } else {
+          pressureRing.visible = false;
+        }
+
+        // Wingtip Airflow Trails in Flight
+        if (state.playing && state.t > 0.52 && k.wingFold < 0.15) {
+          rightWing.wingMesh.localToWorld(tipWorldR.set(0.78, 0.012, -0.055));
+          leftWing.wingMesh.localToWorld(tipWorldL.set(-0.78, 0.012, -0.055));
+          updateTrail(rightTrail, tipWorldR);
+          updateTrail(leftTrail, tipWorldL);
+        } else if (state.t < 0.45) {
+          resetTrails();
+        }
+      } else {
+        pressureRing.visible = false;
+        resetTrails();
+      }
+
+      // Update Particles
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        if (pLife[i] > 0) {
+          pPos[i * 3] += pVel[i].x * dt;
+          pPos[i * 3 + 1] += pVel[i].y * dt;
+          pPos[i * 3 + 2] += pVel[i].z * dt;
+          pVel[i].multiplyScalar(0.95);
+          pLife[i] -= dt * 1.15;
+          if (pLife[i] <= 0) pPos[i * 3 + 1] = -999;
+        } else {
+          pPos[i * 3 + 1] = -999;
+        }
+      }
+      particleGeo.attributes.position.needsUpdate = true;
+
+      // Update HUD Telemetry
+      updateTelemetryUI(k);
+    }
+
+    // =========================================================================
+    // 6. UI, CAMERA PRESETS & ANIMATED .GLB EXPORT
+    // =========================================================================
+    const elTimeline = document.getElementById('sldTimeline');
+    const elFold = document.getElementById('sldFold');
+    const elPitch = document.getElementById('sldPitch');
+    const elExplode = document.getElementById('sldExplode');
+    const elPan = document.getElementById('sldPan');
+    const elTilt = document.getElementById('sldTilt');
+
+    function updateTelemetryUI(k) {
+      document.getElementById('valTimeline').textContent = `${Math.round(state.t * 100)}%`;
+      document.getElementById('stCover').textContent = `${Math.round(k.coverOpen * 117)}°`;
+      document.getElementById('stTravel').textContent = `${k.uavZ.toFixed(2)} m`;
+      document.getElementById('stWing').textContent = k.wingFold > 0.02
+        ? `${(k.wingFold * 90).toFixed(1)}° Folded` : '0.0° Deployed';
+      document.getElementById('stTail').textContent = k.tailFold > 0.1 ? 'Folded' : 'Deployed';
+      document.getElementById('stProp').textContent = `${k.propRpm} RPM`;
+      document.getElementById('stClear').textContent = state.explode > 0 ? 'Exploded' : 'Nominal (Zero Collision)';
+
+      const badge = document.getElementById('stageBadge');
+      if (state.t < 0.02) badge.textContent = '1. Stored Inside Canister';
+      else if (state.t < 0.15) badge.textContent = '2. Front Cover Opening';
+      else if (state.t < 0.42) badge.textContent = '3. Pneumatic Canister Launch';
+      else if (state.t < 0.72) badge.textContent = '4. Symmetrical Wing & Tail Unfold';
+      else badge.textContent = '5. Deployed Fixed-Wing Cruise';
+    }
+
+    document.getElementById('btnPlay').onclick = () => {
+      if (state.t >= 0.99) { state.t = 0; resetTrails(); }
+      state.playing = true;
+    };
+    document.getElementById('btnPause').onclick = () => { state.playing = false; };
+    document.getElementById('btnReset').onclick = () => {
+      state.playing = false;
+      state.t = 0;
+      elTimeline.value = 0;
+      resetTrails();
+    };
+
+    elTimeline.oninput = (e) => {
+      state.playing = false;
+      state.t = parseFloat(e.target.value);
+    };
+    elFold.oninput = (e) => {
+      const v = parseFloat(e.target.value);
+      state.manualFold = v;
+      document.getElementById('valFold').textContent = v < 0 ? 'Auto' : `${Math.round(v * 100)}%`;
+    };
+    elPitch.oninput = (e) => {
+      state.launchPitchDeg = parseFloat(e.target.value);
+      document.getElementById('valPitch').textContent = `${state.launchPitchDeg}°`;
+    };
+    elExplode.oninput = (e) => {
+      state.explode = parseFloat(e.target.value);
+      document.getElementById('valExplode').textContent = `${Math.round(state.explode * 100)}%`;
+    };
+    elPan.oninput = (e) => {
+      state.gimbalPanDeg = parseFloat(e.target.value);
+      document.getElementById('valGimbal').textContent = `${state.gimbalPanDeg}° / ${state.gimbalTiltDeg}°`;
+    };
+    elTilt.oninput = (e) => {
+      state.gimbalTiltDeg = parseFloat(e.target.value);
+      document.getElementById('valGimbal').textContent = `${state.gimbalPanDeg}° / ${state.gimbalTiltDeg}°`;
+    };
+
+    function setCanisterMode(mode) {
+      state.canisterMode = mode;
+      ['modeCutaway', 'modeFull', 'modeXray'].forEach(id => document.getElementById(id).classList.remove('active'));
+      if (mode === 'cutaway') {
+        document.getElementById('modeCutaway').classList.add('active');
+        canisterCutawayMesh.visible = true;
+        canisterFullMesh.visible = false;
+        canisterCutawayMesh.material = matCanisterOuter;
+        CanisterOuterCollars.visible = true;
+      } else if (mode === 'full') {
+        document.getElementById('modeFull').classList.add('active');
+        canisterCutawayMesh.visible = false;
+        canisterFullMesh.visible = true;
+        canisterFullMesh.material = matCanisterOuter;
+        CanisterOuterCollars.visible = false;
+      } else {
+        document.getElementById('modeXray').classList.add('active');
+        canisterCutawayMesh.visible = false;
+        canisterFullMesh.visible = true;
+        canisterFullMesh.material = matCanisterGhost;
+        CanisterOuterCollars.visible = false;
+      }
+    }
+    document.getElementById('modeCutaway').onclick = () => setCanisterMode('cutaway');
+    document.getElementById('modeFull').onclick = () => setCanisterMode('full');
+    document.getElementById('modeXray').onclick = () => setCanisterMode('xray');
+
+    document.getElementById('btnVfx').onclick = (e) => {
+      state.vfxEnabled = !state.vfxEnabled;
+      e.target.textContent = `VFX Plume & Trails: ${state.vfxEnabled ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', state.vfxEnabled);
+    };
+    document.getElementById('btnFov').onclick = (e) => {
+      state.fovEnabled = !state.fovEnabled;
+      e.target.textContent = `Sensor FOV Cone: ${state.fovEnabled ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', state.fovEnabled);
+    };
+    document.getElementById('btnFollow').onclick = (e) => {
+      state.followUav = !state.followUav;
+      e.target.textContent = `Follow UAV Camera: ${state.followUav ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', state.followUav);
+    };
+
+    // Engineering Camera Presets (Section 7)
+    const viewButtons = document.querySelectorAll('#views button');
+    function setCameraView(view) {
+      state.followUav = false;
+      document.getElementById('btnFollow').textContent = 'Follow UAV Camera: OFF';
+      document.getElementById('btnFollow').classList.remove('active');
+      viewButtons.forEach(b => b.classList.toggle('active', b.dataset.view === view));
+
+      UAV_Root.getWorldPosition(_worldPos);
+      const focus = state.t > 0.35 ? _worldPos : new THREE.Vector3(0, 0.55, 0);
+
+      if (view === 'threeQuarter') {
+        camera.position.set(focus.x + 2.35, focus.y + 0.95, focus.z + 2.45);
+        controls.target.copy(focus);
+      } else if (view === 'cutawayClose') {
+        state.playing = false; state.t = 0; elTimeline.value = 0;
+        setCanisterMode('cutaway');
+        camera.position.set(1.35, 1.05, 1.15);
+        controls.target.set(0, 0.52, 0.05);
+      } else if (view === 'frontNose') {
+        camera.position.set(_worldPos.x + 0.22, _worldPos.y - 0.04, _worldPos.z + 1.15);
+        controls.target.set(_worldPos.x, _worldPos.y - 0.04, _worldPos.z + 0.45);
+      } else if (view === 'side') {
+        camera.position.set(focus.x + 3.2, focus.y + 0.15, focus.z);
+        controls.target.copy(focus);
+      } else if (view === 'top') {
+        camera.position.set(focus.x, focus.y + 3.4, focus.z + 0.01);
+        controls.target.copy(focus);
+      } else if (view === 'rear') {
+        camera.position.set(focus.x + 0.2, focus.y + 0.35, focus.z - 2.6);
+        controls.target.copy(focus);
+      }
+      controls.update();
+    }
+    viewButtons.forEach(b => b.onclick = () => setCameraView(b.dataset.view));
+
+    // Export Single Rigged + Animated .GLB 3D Model
+    document.getElementById('btnExport').onclick = () => {
+      const savedT = state.t;
+      const savedPlaying = state.playing;
+      const savedFov = fovCone.visible;
+      state.playing = false;
+      fovCone.visible = false;
+
+      // Sample 45 keyframes of the full launch & wing-folding sequence
+      const samples = 45;
+      const duration = 6.0;
+      const times = [];
+      const uavPosVals = [];
+      const uavRotVals = [];
+      const coverRotVals = [];
+      const rwSweepVals = [], rwRollVals = [];
+      const lwSweepVals = [], lwRollVals = [];
+      const tailRotVals = [[], [], [], []];
+
+      const qTmp = new THREE.Quaternion();
+      const eTmp = new THREE.Euler();
+
+      for (let i = 0; i <= samples; i++) {
+        const frac = i / samples;
+        times.push(frac * duration);
+        const k = computeKinematics(frac, -1);
+
+        uavPosVals.push(0, k.uavY, k.uavZ);
+        qTmp.setFromEuler(eTmp.set(k.uavPitchOffset, 0, 0));
+        uavRotVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+
+        qTmp.setFromEuler(eTmp.set(-k.coverOpen * 2.05, 0, 0));
+        coverRotVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+
+        qTmp.setFromEuler(eTmp.set(0, k.wingSweepFrac * (Math.PI / 2), 0));
+        rwSweepVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+        qTmp.setFromEuler(eTmp.set(k.wingRollFrac * (Math.PI / 2), 0, 0));
+        rwRollVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+
+        qTmp.setFromEuler(eTmp.set(0, -k.wingSweepFrac * (Math.PI / 2), 0));
+        lwSweepVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+        qTmp.setFromEuler(eTmp.set(k.wingRollFrac * (Math.PI / 2), 0, 0));
+        lwRollVals.push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+
+        qTmp.setFromEuler(eTmp.set(-k.tailFold * (Math.PI * 0.48), 0, 0));
+        for (let f = 0; f < 4; f++) {
+          tailRotVals[f].push(qTmp.x, qTmp.y, qTmp.z, qTmp.w);
+        }
+      }
+
+      const tracks = [
+        new THREE.VectorKeyframeTrack('UAV_Root.position', times, uavPosVals),
+        new THREE.QuaternionKeyframeTrack('UAV_Root.quaternion', times, uavRotVals),
+        new THREE.QuaternionKeyframeTrack('CanisterCoverPivot.quaternion', times, coverRotVals),
+        new THREE.QuaternionKeyframeTrack('RightWing_Sweep.quaternion', times, rwSweepVals),
+        new THREE.QuaternionKeyframeTrack('RightWing_Roll.quaternion', times, rwRollVals),
+        new THREE.QuaternionKeyframeTrack('LeftWing_Sweep.quaternion', times, lwSweepVals),
+        new THREE.QuaternionKeyframeTrack('LeftWing_Roll.quaternion', times, lwRollVals),
+        ...tailRotVals.map((vals, idx) => new THREE.QuaternionKeyframeTrack(`TailFinPivot_${idx}.quaternion`, times, vals))
+      ];
+      const clip = new THREE.AnimationClip('Canister_Launch_And_Wing_Fold', duration, tracks);
+
+      // Reset pose to t=0 cleanly before export
+      state.t = 0;
+      applyState(0);
+
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        ExportableModelRoot,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'canister_uav_concept.glb';
+          a.click();
+          URL.revokeObjectURL(url);
+
+          state.t = savedT;
+          state.playing = savedPlaying;
+          fovCone.visible = savedFov;
+          applyState(0);
+        },
+        (err) => {
+          console.error('GLB Export Error:', err);
+          state.t = savedT;
+          state.playing = savedPlaying;
+          fovCone.visible = savedFov;
+        },
+        { binary: true, animations: [clip] }
+      );
+    };
+
+    // =========================================================================
+    // 7. MAIN REAL-TIME SIMULATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (state.playing) {
+        state.t += dt * state.speed;
+        if (state.t >= 1.0) {
+          state.t = 1.0;
+          state.playing = false;
+        }
+        elTimeline.value = state.t;
+      }
+
+      applyState(dt);
+
+      if (state.followUav) {
+        UAV_Root.getWorldPosition(_worldPos);
+        controls.target.lerp(_worldPos, 0.12);
+        camera.position.lerp(
+          new THREE.Vector3(_worldPos.x + 1.45, _worldPos.y + 0.65, _worldPos.z - 1.75),
+          0.08
+        );
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    applyState(0);
+    animate();
+  </script>
+</body>
+</html>
